@@ -1,0 +1,468 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Global Hardened Primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email in ['dinhvanthuyanlac@gmail.com', 'dinhvanthuybg90@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isVerifiedContributor() {
+      return isVerified()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/adminConfig/verifiedAccounts)
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/adminConfig/verifiedAccounts).data.emails;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidCat(cat) {
+      return cat in ['police', 'bank', 'ship', 'job', 'invest', 'loan', 'ads', 'other'];
+    }
+    function isValidPhoneStr(p) {
+      return p is string && p.size() >= 3 && p.size() <= 22;
+    }
+
+    // Validation Blueprints (Pillar 2)
+    function isValidPhoneRecord(d) {
+      return d.keys().hasAll(['phone', 'score', 'reports', 'views', 'safeVotes', 'scamVotes', 'cat', 'firstAt', 'lastAt', 'status', 'updatedAt'])
+        && d.keys().hasOnly(['phone', 'score', 'reports', 'views', 'safeVotes', 'scamVotes', 'cat', 'firstAt', 'lastAt', 'status', 'updatedAt'])
+        && isValidPhoneStr(d.phone)
+        && d.score is number && d.score >= 0 && d.score <= 100
+        && d.reports is number && d.reports >= 0 && d.reports <= 10000000
+        && d.views is number && d.views >= 0 && d.views <= 100000000
+        && d.safeVotes is number && d.safeVotes >= 0 && d.safeVotes <= 10000000
+        && d.scamVotes is number && d.scamVotes >= 0 && d.scamVotes <= 10000000
+        && d.cat is map && d.cat.size() <= 10
+        && d.firstAt is string && d.firstAt.size() <= 40
+        && d.lastAt is string && d.lastAt.size() <= 40
+        && d.status in ['active', 'verified_safe', 'unlisted']
+        && d.updatedAt == request.time;
+    }
+
+    function isValidPhoneComment(d) {
+      return d.keys().hasAll(['authorId', 'authorName', 'location', 'category', 'lostMoney', 'content', 'likesCount', 'flagCount', 'verified', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['authorId', 'authorName', 'location', 'category', 'lostMoney', 'content', 'likesCount', 'flagCount', 'verified', 'createdAt', 'updatedAt'])
+        && d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 60
+        && d.location is string && d.location.size() <= 60
+        && (isValidCat(d.category) || d.category == 'none')
+        && d.lostMoney is bool
+        && d.content is string && d.content.size() >= 10 && d.content.size() <= 300
+        && d.likesCount is number && d.likesCount >= 0 && d.likesCount <= 1000000
+        && d.flagCount is number && d.flagCount >= 0 && d.flagCount <= 1000000
+        && d.verified is bool
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time;
+    }
+
+    function isValidCommentReply(d) {
+      return d.keys().hasAll(['authorId', 'authorName', 'content', 'createdAt'])
+        && d.keys().hasOnly(['authorId', 'authorName', 'content', 'createdAt'])
+        && d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 60
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 200
+        && d.createdAt == request.time;
+    }
+
+    function isValidPhoneVote(d, uid) {
+      return d.keys().hasAll(['userId', 'voteType', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['userId', 'voteType', 'createdAt', 'updatedAt'])
+        && d.userId is string && d.userId.size() <= 128 && d.userId == uid
+        && d.voteType in ['safe', 'scam']
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time;
+    }
+
+    function isValidScamReport(d) {
+      return d.keys().hasAll(['phone', 'phoneDocId', 'category', 'content', 'amount', 'area', 'level', 'anonymous', 'authorId', 'authorLabel', 'visibility', 'createdAt'])
+        && d.keys().hasOnly(['phone', 'phoneDocId', 'category', 'content', 'amount', 'area', 'level', 'anonymous', 'authorId', 'authorLabel', 'visibility', 'moderationStatus', 'adminNote', 'channel', 'whenLabel', 'evidenceCount', 'createdAt'])
+        && isValidPhoneStr(d.phone)
+        && isValidId(d.phoneDocId)
+        && isValidCat(d.category)
+        && d.content is string && d.content.size() >= 10 && d.content.size() <= 600
+        && d.amount is number && d.amount >= 0 && d.amount <= 1000000000000
+        && d.area is string && d.area.size() <= 60
+        && d.level in ['danger', 'warn', 'safe']
+        && d.anonymous is bool
+        && d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorLabel is string && d.authorLabel.size() >= 1 && d.authorLabel.size() <= 60
+        && d.visibility in ['public', 'hidden']
+        && (!('moderationStatus' in d) || d.moderationStatus in ['pending', 'approved', 'rejected'])
+        && (!('adminNote' in d) || (d.adminNote is string && d.adminNote.size() <= 200))
+        && (!('channel' in d) || d.channel in ['call', 'sms', 'zalo', 'link', 'other'])
+        && (!('whenLabel' in d) || d.whenLabel in ['now', 'today', 'yest', 'week', 'old'])
+        && (!('evidenceCount' in d) || (d.evidenceCount is number && d.evidenceCount >= 0 && d.evidenceCount <= 3))
+        && d.createdAt is timestamp;
+    }
+
+    function isValidUnlistRequest(d) {
+      return d.keys().hasAll(['ownerId', 'ticketCode', 'phone', 'phoneDocId', 'role', 'reason', 'note', 'evidenceNames', 'contactName', 'contactEmail', 'reportsSnapshot', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'ticketCode', 'phone', 'phoneDocId', 'role', 'reason', 'note', 'evidenceNames', 'contactName', 'contactEmail', 'reportsSnapshot', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.ticketCode is string && d.ticketCode.size() >= 6 && d.ticketCode.size() <= 24 && d.ticketCode.matches('^GS-[0-9]{6}-[A-Z0-9]{4}$')
+        && isValidPhoneStr(d.phone)
+        && isValidId(d.phoneDocId)
+        && d.role in ['owner', 'biz', 'moved', 'other']
+        && d.reason is string && d.reason.size() >= 3 && d.reason.size() <= 120
+        && d.note is string && d.note.size() >= 20 && d.note.size() <= 500
+        && d.evidenceNames is list && d.evidenceNames.size() >= 1 && d.evidenceNames.size() <= 3 && d.evidenceNames[0] is string && d.evidenceNames[0].size() <= 150
+        && d.contactName is string && d.contactName.size() >= 2 && d.contactName.size() <= 80
+        && d.contactEmail is string && d.contactEmail.size() >= 5 && d.contactEmail.size() <= 120
+        && d.reportsSnapshot is number && d.reportsSnapshot >= 0
+        && d.status in ['pending', 'verifying', 'approved', 'rejected']
+        && d.adminNote is string && d.adminNote.size() <= 300
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time;
+    }
+
+    function isValidUserSettings(d) {
+      return d.keys().hasAll(['alert', 'autoblock', 'anon', 'myReportsCount', 'updatedAt'])
+        && d.keys().hasOnly(['alert', 'autoblock', 'anon', 'myReportsCount', 'updatedAt'])
+        && d.alert is bool
+        && d.autoblock is bool
+        && d.anon is bool
+        && d.myReportsCount is number && d.myReportsCount >= 0 && d.myReportsCount <= 100000
+        && d.updatedAt == request.time;
+    }
+
+    function isValidBlockedPhone(d) {
+      return d.keys().hasAll(['phone', 'carrier', 'createdAt'])
+        && d.keys().hasOnly(['phone', 'carrier', 'createdAt'])
+        && isValidPhoneStr(d.phone)
+        && d.carrier is string && d.carrier.size() <= 60
+        && d.createdAt == request.time;
+    }
+
+    function isValidLookupHistory(d) {
+      return d.keys().hasAll(['phone', 'score', 'checkedAt'])
+        && d.keys().hasOnly(['phone', 'score', 'checkedAt'])
+        && isValidPhoneStr(d.phone)
+        && d.score is number && d.score >= 0 && d.score <= 100
+        && d.checkedAt == request.time;
+    }
+
+    function isValidGlobalStats(d) {
+      return d.keys().hasAll(['totalReports', 'totalPhones', 'checksToday', 'updatedAt'])
+        && d.keys().hasOnly(['totalReports', 'totalPhones', 'checksToday', 'updatedAt'])
+        && d.totalReports is number && d.totalReports >= 0
+        && d.totalPhones is number && d.totalPhones >= 0
+        && d.checksToday is number && d.checksToday >= 0
+        && d.updatedAt == request.time;
+    }
+
+    function isValidVerifiedPhoneEntry(e) {
+      return e is map
+        && e.keys().hasAll(['phone', 'label'])
+        && e.keys().hasOnly(['phone', 'label'])
+        && isValidPhoneStr(e.phone)
+        && e.label is string && e.label.size() >= 2 && e.label.size() <= 100;
+    }
+
+    function isValidAppConfig(d) {
+      return d.keys().hasAll(['bannerOn', 'bannerMsg', 'bannerFromMs', 'bannerToMs', 'dangerMin', 'warnMin', 'pinnedPhones', 'customTips', 'rejectReasons', 'updatedAt'])
+        && d.keys().hasOnly(['bannerOn', 'bannerMsg', 'bannerFromMs', 'bannerToMs', 'dangerMin', 'warnMin', 'pinnedPhones', 'customTips', 'rejectReasons', 'verifiedPhones', 'verifiedAccountHashes', 'updatedAt'])
+        && d.bannerOn is bool
+        && d.bannerMsg is string && d.bannerMsg.size() <= 300
+        && d.bannerFromMs is number && d.bannerFromMs >= 0
+        && d.bannerToMs is number && d.bannerToMs >= 0
+        && d.dangerMin is number && d.dangerMin >= 2 && d.dangerMin <= 100
+        && d.warnMin is number && d.warnMin >= 0 && d.warnMin < d.dangerMin
+        && d.pinnedPhones is list && d.pinnedPhones.size() <= 10
+        && (d.pinnedPhones.size() == 0 || (d.pinnedPhones[0] is string && d.pinnedPhones[0].size() <= 22))
+        && d.customTips is list && d.customTips.size() <= 20
+        && (d.customTips.size() == 0 || (
+          d.customTips[0] is map
+          && d.customTips[0].keys().hasAll(['id', 'h', 'p'])
+          && d.customTips[0].keys().hasOnly(['id', 'h', 'p'])
+          && d.customTips[0].id is string && d.customTips[0].id.size() <= 60
+          && d.customTips[0].h is string && d.customTips[0].h.size() <= 100
+          && d.customTips[0].p is string && d.customTips[0].p.size() <= 300
+        ))
+        && d.rejectReasons is list && d.rejectReasons.size() <= 20
+        && (d.rejectReasons.size() == 0 || (d.rejectReasons[0] is string && d.rejectReasons[0].size() <= 200))
+        && (!('verifiedPhones' in d) || (
+          d.verifiedPhones is list && d.verifiedPhones.size() <= 50
+          && (d.verifiedPhones.size() == 0 || isValidVerifiedPhoneEntry(d.verifiedPhones[0]))
+        ))
+        && (!('verifiedAccountHashes' in d) || (
+          d.verifiedAccountHashes is list && d.verifiedAccountHashes.size() <= 50
+          && (d.verifiedAccountHashes.size() == 0 || (
+            d.verifiedAccountHashes[0] is string
+            && d.verifiedAccountHashes[0].size() == 64
+            && d.verifiedAccountHashes[0].matches('^[0-9a-f]{64}$')
+          ))
+        ))
+        && d.updatedAt == request.time;
+    }
+
+    function isValidVerifiedAccountEntry(e) {
+      return e is map
+        && e.keys().hasAll(['email', 'note'])
+        && e.keys().hasOnly(['email', 'note'])
+        && e.email is string && e.email.size() >= 5 && e.email.size() <= 120
+        && e.note is string && e.note.size() <= 100;
+    }
+
+    function isValidVerifiedAccountsConfig(d) {
+      return d.keys().hasAll(['emails', 'accounts', 'updatedAt'])
+        && d.keys().hasOnly(['emails', 'accounts', 'updatedAt'])
+        && d.emails is list && d.emails.size() <= 50
+        && (d.emails.size() == 0 || (d.emails[0] is string && d.emails[0].size() >= 5 && d.emails[0].size() <= 120))
+        && d.accounts is list && d.accounts.size() <= 50
+        && (d.accounts.size() == 0 || isValidVerifiedAccountEntry(d.accounts[0]))
+        && d.updatedAt == request.time;
+    }
+
+    function isValidAdminLog(d) {
+      return d.keys().hasAll(['action', 'actorEmail', 'createdAt'])
+        && d.keys().hasOnly(['action', 'actorEmail', 'createdAt'])
+        && d.action is string && d.action.size() >= 2 && d.action.size() <= 240
+        && d.actorEmail is string && d.actorEmail.size() >= 3 && d.actorEmail.size() <= 120
+        && d.createdAt == request.time;
+    }
+
+    // 1. Phone Reputation Records (Public non-PII catalog)
+    match /phones/{phoneId} {
+      allow get: if isValidId(phoneId);
+      allow list: if isAdmin() || existing().status in ['active', 'verified_safe', 'unlisted'];
+
+      allow create: if isVerified() && isValidId(phoneId) && isValidPhoneRecord(incoming())
+        && (isAdmin() || (incoming().status == 'active' && incoming().reports <= 1 && incoming().views <= 1));
+
+      allow update: if isVerified() && isValidId(phoneId) && isValidPhoneRecord(incoming()) && (
+        isAdmin() ||
+        (
+          incoming().phone == existing().phone &&
+          incoming().status == existing().status &&
+          incoming().firstAt == existing().firstAt &&
+          (
+            // Action: Increment view count on lookup
+            (incoming().diff(existing()).affectedKeys().hasOnly(['views', 'updatedAt'])
+              && incoming().views == existing().views + 1) ||
+            // Action: Submit a new scam report for this number
+            (incoming().diff(existing()).affectedKeys().hasOnly(['reports', 'score', 'cat', 'lastAt', 'updatedAt'])
+              && incoming().reports == existing().reports + 1
+              && incoming().score >= existing().score) ||
+            // Action: Atomic vote safe/scam synchronized with user's vote document
+            (incoming().diff(existing()).affectedKeys().hasOnly(['safeVotes', 'scamVotes', 'score', 'updatedAt'])
+              && incoming().safeVotes >= existing().safeVotes - 1
+              && incoming().safeVotes <= existing().safeVotes + 1
+              && incoming().scamVotes >= existing().scamVotes - 1
+              && incoming().scamVotes <= existing().scamVotes + 1
+              && existsAfter(/databases/$(database)/documents/phones/$(phoneId)/votes/$(request.auth.uid)))
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+
+      // 2. Community Comments
+      match /comments/{commentId} {
+        allow get: if isValidId(phoneId) && isValidId(commentId);
+        allow list: if isAdmin() || existing().flagCount < 10;
+
+        allow create: if isVerified() && isValidId(phoneId) && isValidId(commentId)
+          && isValidPhoneComment(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().likesCount == 0
+          && incoming().flagCount == 0
+          && (incoming().verified == false || isAdmin() || isVerifiedContributor())
+          && exists(/databases/$(database)/documents/phones/$(phoneId));
+
+        allow update: if isVerified() && isValidId(phoneId) && isValidId(commentId)
+          && isValidPhoneComment(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().authorId == existing().authorId
+          && (
+            isAdmin() ||
+            (incoming().verified == existing().verified && (
+              // Action: Toggle helpful like or flag
+              (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+                && (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['flagCount', 'updatedAt'])
+                && incoming().flagCount == existing().flagCount + 1)
+            ))
+          );
+
+        allow delete: if isValidId(phoneId) && isValidId(commentId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+
+        // 3. Comment Replies
+        match /replies/{replyId} {
+          allow get: if isValidId(phoneId) && isValidId(commentId) && isValidId(replyId);
+          allow list: if isValidId(phoneId) && isValidId(commentId)
+            && exists(/databases/$(database)/documents/phones/$(phoneId)/comments/$(commentId));
+
+          allow create: if isVerified() && isValidId(phoneId) && isValidId(commentId) && isValidId(replyId)
+            && isValidCommentReply(incoming())
+            && incoming().authorId == request.auth.uid
+            && exists(/databases/$(database)/documents/phones/$(phoneId)/comments/$(commentId));
+
+          allow delete: if isValidId(phoneId) && isValidId(commentId) && isValidId(replyId)
+            && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+        }
+      }
+
+      // 4. Per-User Votes
+      match /votes/{userId} {
+        allow get: if isValidId(phoneId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isVerified() && isValidId(phoneId) && isValidId(userId)
+          && isOwner(userId)
+          && isValidPhoneVote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/phones/$(phoneId));
+
+        allow update: if isVerified() && isValidId(phoneId) && isValidId(userId)
+          && isOwner(userId)
+          && isValidPhoneVote(incoming(), userId)
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['voteType', 'updatedAt']);
+
+        allow delete: if isValidId(phoneId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 5. Public Scam Report Feed
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId);
+      allow list: if isAdmin() || existing().visibility == 'public' || (isSignedIn() && existing().authorId == request.auth.uid);
+
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidScamReport(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().visibility == 'public'
+        && incoming().createdAt == request.time
+        && (!('moderationStatus' in incoming()) || incoming().moderationStatus == 'pending')
+        && (!('adminNote' in incoming()) || incoming().adminNote == '');
+
+      allow update: if isAdmin() && isValidId(reportId) && isValidScamReport(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(reportId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+    }
+
+    // 6. Unlist Appeal Requests (PII-Sensitive)
+    match /unlistRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(requestId)
+        && isValidUnlistRequest(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified() && isValidId(requestId)
+        && isValidUnlistRequest(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerId) &&
+            existing().status in ['pending', 'verifying'] &&
+            incoming().status == existing().status &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // 7. Private User Data (PII Isolated)
+    match /users/{userId} {
+      match /private/settings {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isVerified() && isValidId(userId) && isOwner(userId) && isValidUserSettings(incoming());
+        allow update: if isVerified() && isValidId(userId) && isOwner(userId) && isValidUserSettings(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['alert', 'autoblock', 'anon', 'myReportsCount', 'updatedAt']);
+      }
+
+      match /blocked/{phoneDocId} {
+        allow get: if isValidId(userId) && isValidId(phoneDocId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isVerified() && isValidId(userId) && isValidId(phoneDocId) && isOwner(userId) && isValidBlockedPhone(incoming());
+        allow delete: if isVerified() && isValidId(userId) && isValidId(phoneDocId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /history/{phoneDocId} {
+        allow get: if isValidId(userId) && isValidId(phoneDocId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create, update: if isVerified() && isValidId(userId) && isValidId(phoneDocId) && isOwner(userId) && isValidLookupHistory(incoming());
+        allow delete: if isVerified() && isValidId(userId) && isValidId(phoneDocId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 8. Global Stats & Seed Sentinel
+    match /stats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if existing().totalReports >= 0;
+      allow create: if isVerified() && isValidId(statId) && isValidGlobalStats(incoming());
+      allow update: if isVerified() && isValidId(statId) && isValidGlobalStats(incoming()) && (
+        isAdmin() ||
+        (
+          incoming().totalReports >= existing().totalReports &&
+          incoming().totalReports <= existing().totalReports + 1 &&
+          incoming().totalPhones >= existing().totalPhones &&
+          incoming().totalPhones <= existing().totalPhones + 1 &&
+          incoming().checksToday >= existing().checksToday &&
+          incoming().checksToday <= existing().checksToday + 1
+        )
+      );
+    }
+
+    match /meta/{docId} {
+      allow get: if isValidId(docId);
+      allow create: if isVerified() && isValidId(docId)
+        && incoming().keys().hasAll(['seeded', 'seededAt'])
+        && incoming().keys().hasOnly(['seeded', 'seededAt'])
+        && incoming().seeded is bool
+        && incoming().seededAt == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // 9. Public App Config (Admin-managed)
+    match /config/{configId} {
+      allow get: if isValidId(configId);
+      allow create, update: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+    }
+
+    // 10. Admin Audit Logs
+    match /adminLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming());
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // 11. Admin-only Verified Accounts Directory (PII Isolated)
+    match /adminConfig/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow create, update: if isAdmin() && docId == 'verifiedAccounts' && isValidVerifiedAccountsConfig(incoming());
+    }
+  }
+}

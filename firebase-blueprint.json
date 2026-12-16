@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "PhoneRecord": {
+      "title": "PhoneRecord",
+      "description": "Public phone number reputation summary and scam risk aggregation.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 22,
+          "pattern": "^(\\+?[0-9]{3,16})$"
+        },
+        "score": {
+          "type": "number"
+        },
+        "reports": {
+          "type": "number"
+        },
+        "views": {
+          "type": "number"
+        },
+        "safeVotes": {
+          "type": "number"
+        },
+        "scamVotes": {
+          "type": "number"
+        },
+        "cat": {
+          "type": "object"
+        },
+        "firstAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "verified_safe", "unlisted"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "score", "reports", "views", "safeVotes", "scamVotes", "cat", "firstAt", "lastAt", "status", "updatedAt"]
+    },
+    "PhoneComment": {
+      "title": "PhoneComment",
+      "description": "Community comment and experience report attached to a phone record.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["police", "bank", "ship", "job", "invest", "loan", "ads", "other", "none"]
+        },
+        "lostMoney": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "flagCount": {
+          "type": "number"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "location", "category", "lostMoney", "content", "likesCount", "flagCount", "verified", "createdAt", "updatedAt"]
+    },
+    "CommentReply": {
+      "title": "CommentReply",
+      "description": "Reply to a community comment on a phone record.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "content", "createdAt"]
+    },
+    "PhoneVote": {
+      "title": "PhoneVote",
+      "description": "Per-user safety or scam vote on a phone number.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voteType": {
+          "type": "string",
+          "enum": ["safe", "scam"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "voteType", "createdAt", "updatedAt"]
+    },
+    "ScamReport": {
+      "title": "ScamReport",
+      "description": "Public feed entry created when a user submits a scam report.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 22
+        },
+        "phoneDocId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["police", "bank", "ship", "job", "invest", "loan", "ads", "other"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "amount": {
+          "type": "number"
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "level": {
+          "type": "string",
+          "enum": ["danger", "warn", "safe"]
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "hidden"]
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["call", "sms", "zalo", "link", "other"]
+        },
+        "whenLabel": {
+          "type": "string",
+          "enum": ["now", "today", "yest", "week", "old"]
+        },
+        "evidenceCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "phoneDocId", "category", "content", "amount", "area", "level", "anonymous", "authorId", "authorLabel", "visibility", "createdAt"]
+    },
+    "UnlistRequest": {
+      "title": "UnlistRequest",
+      "description": "Private appeal request to remove a mistakenly reported or spoofed phone number.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^GS-[0-9]{6}-[A-Z0-9]{4}$"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 22
+        },
+        "phoneDocId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "biz", "moved", "other"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 500
+        },
+        "evidenceNames": {
+          "type": "array"
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "reportsSnapshot": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verifying", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ticketCode", "phone", "phoneDocId", "role", "reason", "note", "evidenceNames", "contactName", "contactEmail", "reportsSnapshot", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private user preferences and personal counters.",
+      "type": "object",
+      "properties": {
+        "alert": {
+          "type": "boolean"
+        },
+        "autoblock": {
+          "type": "boolean"
+        },
+        "anon": {
+          "type": "boolean"
+        },
+        "myReportsCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["alert", "autoblock", "anon", "myReportsCount", "updatedAt"]
+    },
+    "BlockedPhone": {
+      "title": "BlockedPhone",
+      "description": "User's personal blocked phone entry.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 22
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "carrier", "createdAt"]
+    },
+    "LookupHistory": {
+      "title": "LookupHistory",
+      "description": "User's personal phone lookup history entry.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 22
+        },
+        "score": {
+          "type": "number"
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "score", "checkedAt"]
+    },
+    "GlobalStats": {
+      "title": "GlobalStats",
+      "description": "Community-wide aggregate statistics.",
+      "type": "object",
+      "properties": {
+        "totalReports": {
+          "type": "number"
+        },
+        "totalPhones": {
+          "type": "number"
+        },
+        "checksToday": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["totalReports", "totalPhones", "checksToday", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Admin-managed application configuration for emergency banner, thresholds, pinned warnings, custom scam tips, and rejection templates.",
+      "type": "object",
+      "properties": {
+        "bannerOn": { "type": "boolean" },
+        "bannerMsg": { "type": "string", "maxLength": 300 },
+        "bannerFromMs": { "type": "number" },
+        "bannerToMs": { "type": "number" },
+        "dangerMin": { "type": "number" },
+        "warnMin": { "type": "number" },
+        "pinnedPhones": { "type": "array" },
+        "customTips": { "type": "array" },
+        "rejectReasons": { "type": "array" },
+        "verifiedPhones": { "type": "array" },
+        "verifiedAccountHashes": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bannerOn", "bannerMsg", "bannerFromMs", "bannerToMs", "dangerMin", "warnMin", "pinnedPhones", "customTips", "rejectReasons", "updatedAt"]
+    },
+    "VerifiedAccountsConfig": {
+      "title": "VerifiedAccountsConfig",
+      "description": "Admin-only directory of verified Google account emails and contributor notes.",
+      "type": "object",
+      "properties": {
+        "emails": { "type": "array" },
+        "accounts": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emails", "accounts", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Audit log entry recorded when an admin performs moderation or configuration actions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/phones/{phoneId}": {
+      "schema": { "$ref": "#/entities/PhoneRecord" },
+      "description": "Public phone number reputation summaries."
+    },
+    "/phones/{phoneId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PhoneComment" },
+      "description": "Community comments on a phone number."
+    },
+    "/phones/{phoneId}/comments/{commentId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/CommentReply" },
+      "description": "Replies under a community comment."
+    },
+    "/phones/{phoneId}/votes/{userId}": {
+      "schema": { "$ref": "#/entities/PhoneVote" },
+      "description": "Per-user safety/scam votes on a phone number."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ScamReport" },
+      "description": "Public community scam report feed."
+    },
+    "/unlistRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/UnlistRequest" },
+      "description": "Private number unlisting appeal tickets containing contact PII."
+    },
+    "/users/{userId}/private/settings": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private user settings and report count."
+    },
+    "/users/{userId}/blocked/{phoneDocId}": {
+      "schema": { "$ref": "#/entities/BlockedPhone" },
+      "description": "User's synced blocked phone numbers."
+    },
+    "/users/{userId}/history/{phoneDocId}": {
+      "schema": { "$ref": "#/entities/LookupHistory" },
+      "description": "User's synced phone lookup history."
+    },
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/GlobalStats" },
+      "description": "Community aggregate counters."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Publicly readable application configuration managed by admin."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Admin audit trail logs."
+    },
+    "/adminConfig/{docId}": {
+      "schema": { "$ref": "#/entities/VerifiedAccountsConfig" },
+      "description": "Admin-only verified accounts configuration containing email PII."
+    }
+  }
+}
